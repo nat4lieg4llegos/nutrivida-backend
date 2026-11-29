@@ -148,6 +148,14 @@ Ocho pruebas unitarias con **JUnit** y **DataFaker** que siguen el patrón **AAA
 
 Para ejecutarlas en IntelliJ: abrir la clase y presionar ▶ junto al nombre. El detalle de cada caso está en [`TESTING_PLAN.md`](TESTING_PLAN.md).
 
+## Documentación del proyecto
+
+- [ERS revisión 3.0 (IEEE 830)](docs/ERS_NutriVida_v3.pdf): requisitos funcionales y no funcionales, arquitectura, roles y endpoints.
+- [Plan de pruebas](TESTING_PLAN.md)
+- [Script SQL de la base de datos](database/nutrivida_db.sql)
+- Tablero Trello: https://trello.com/b/12pzSrmG/full-2
+- Frontend React: https://github.com/nat4lieg4llegos/Nutrivida2.0
+
 ## Estructura
 
 ```
@@ -166,4 +174,7 @@ src/main/resources/
 
 src/test/java/cl/duoc/nutrivida_backend/
 └── ProductoTest, ClienteTest, VentaTest, UsuarioTest
+
+docs/
+└── ERS_NutriVida_v3.pdf
 ```
