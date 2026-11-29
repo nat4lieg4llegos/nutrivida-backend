@@ -1,5 +1,6 @@
 package cl.duoc.nutrivida_backend.security;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,9 +23,11 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generarToken(String usuario) {
+    // El token guarda el usuario (subject) y su rol (claim "rol")
+    public String generarToken(String usuario, String rol) {
         return Jwts.builder()
                 .subject(usuario)
+                .claim("rol", rol)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expiracion))
                 .signWith(getClave())
@@ -32,12 +35,19 @@ public class JwtUtil {
     }
 
     // Si el token es falso o está vencido, lanza una excepción
-    public String obtenerUsuario(String token) {
+    private Claims leerToken(String token) {
         return Jwts.parser()
                 .verifyWith(getClave())
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+    }
+
+    public String obtenerUsuario(String token) {
+        return leerToken(token).getSubject();
+    }
+
+    public String obtenerRol(String token) {
+        return leerToken(token).get("rol", String.class);
     }
 }

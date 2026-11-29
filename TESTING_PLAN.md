@@ -1,7 +1,7 @@
 # Plan de pruebas - NutriVida Backend
 
 ## Objetivo
-Validar el correcto funcionamiento de las entidades Producto, Cliente y Venta del backend de la Clínica Nutricional NutriVida.
+Validar el correcto funcionamiento de las entidades Producto, Cliente, Venta y Usuario del backend de la Clínica Nutricional NutriVida.
 
 ## Herramientas
 
@@ -106,6 +106,36 @@ Cantidad generada con DataFaker (`faker.number()`).
 ✅ Pasa
 
 
+## CP-07: Registrar usuario cliente
+### Clase / Método
+`UsuarioTest` / `registrarUsuarioCliente()`
+
+### Objetivo
+* Verificar que un usuario pueda crearse con nombre de usuario, contraseña y rol.
+* El rol asignado sea "USER".
+
+### Datos
+Correo y contraseña generados con DataFaker (`faker.internet()`).
+
+### Resultado
+✅ Pasa
+
+
+## CP-08: Cifrar contraseña con BCrypt
+### Clase / Método
+`UsuarioTest` / `cifrarContrasenaConBCrypt()`
+
+### Objetivo
+* Verificar que la contraseña no quede guardada en texto plano.
+* La contraseña original coincida con la versión cifrada al validarla (`matches`), como hace el login.
+
+### Datos
+Contraseña generada con DataFaker (`faker.internet().password()`).
+
+### Resultado
+✅ Pasa
+
+
 ## Resumen de ejecución
 
 | Clase | Pruebas | Resultado |
@@ -113,6 +143,7 @@ Cantidad generada con DataFaker (`faker.number()`).
 | ProductoTest | 2 | ✅ 2 pasan |
 | ClienteTest | 2 | ✅ 2 pasan |
 | VentaTest | 2 | ✅ 2 pasan |
-| **Total** | **6** | **✅ 6 pasan** |
+| UsuarioTest | 2 | ✅ 2 pasan |
+| **Total** | **8** | **✅ 8 pasan** |
 
-Se ejecutaron 6 pruebas unitarias y las 6 pasaron. No se detectaron defectos.
+Se ejecutaron 8 pruebas unitarias y las 8 pasaron. No se detectaron defectos.

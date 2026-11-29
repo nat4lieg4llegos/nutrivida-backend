@@ -15,7 +15,7 @@ API REST de la Clínica Nutricional NutriVida para gestionar **productos** (plan
 | Flyway | Migraciones y versiones de la base de datos |
 | Springdoc OpenAPI (Swagger) | Documentación de los servicios REST |
 | Spring HATEOAS | Enlaces en los GET por id |
-| Spring Security + JJWT | Autenticación con token JWT |
+| Spring Security + JJWT + BCrypt | Autenticación con token JWT, roles ADMIN/USER y contraseñas cifradas |
 | JUnit + DataFaker | Pruebas unitarias con datos generados |
 
 ## Cómo ejecutar
@@ -39,8 +39,14 @@ Las migraciones están en `src/main/resources/db/migration`:
 | V4 | `V4__inserta_clientes.sql` | Inserta 3 clientes de prueba |
 | V5 | `V5__crea_tabla_ventas.sql` | Crea la tabla `ventas` |
 | V6 | `V6__inserta_ventas.sql` | Inserta 3 ventas de prueba |
+| V7 | `V7__crea_tabla_usuarios.sql` | Crea la tabla `usuarios` (usuario, contraseña cifrada y rol) |
+| V8 | `V8__inserta_usuarios.sql` | Inserta los usuarios `admin` (ADMIN) y `cliente` (USER) |
 
 Flyway registra las migraciones aplicadas en la tabla `flyway_schema_history`. Hibernate no modifica las tablas (`spring.jpa.hibernate.ddl-auto=none`).
+
+### Script SQL (alternativa manual)
+
+`database/nutrivida_db.sql` crea la base `nutrivida_db` con las 4 tablas y sus datos, con el mismo contenido que V1 a V8. Solo hace falta si se quiere crear la base a mano en phpMyAdmin (pestaña **Importar**). Si la base se crea con este script, al arrancar el backend Flyway la registra como versión 8 (`spring.flyway.baseline-version=8`) y no vuelve a ejecutar las migraciones.
 
 ## Conexión con el frontend React (CORS)
 
@@ -61,16 +67,18 @@ Ahí se ven y se pueden probar todos los endpoints, agrupados en Productos, Clie
 
 ## Endpoints
 
-| Método | Ruta | Descripción | Requiere token |
+| Método | Ruta | Descripción | Acceso |
 | :--- | :--- | :--- | :--- |
-| POST | `/api/v1/auth/login` | Inicia sesión y entrega el token JWT | No |
-| GET | `/api/v1/productos` | Lista todos los productos | No |
-| GET | `/api/v1/productos/{id}` | Busca un producto (con enlaces HATEOAS) | No |
-| POST | `/api/v1/productos` | Crea un producto | **Sí** |
-| PUT | `/api/v1/productos/{id}` | Actualiza un producto | **Sí** |
-| DELETE | `/api/v1/productos/{id}` | Elimina un producto | **Sí** |
-
-Clientes (`/api/v1/clientes`) y ventas (`/api/v1/ventas`) tienen los mismos 5 endpoints y las mismas reglas: los **GET son públicos** y **POST, PUT y DELETE requieren token**.
+| POST | `/api/v1/auth/login` | Inicia sesión y entrega el token JWT con el rol | Público |
+| POST | `/api/v1/auth/registro` | Registra un paciente con rol USER | Público |
+| GET | `/api/v1/productos` | Lista todos los productos | Público |
+| GET | `/api/v1/productos/{id}` | Busca un producto (con enlaces HATEOAS) | Público |
+| POST | `/api/v1/productos` | Crea un producto | **ADMIN** |
+| PUT | `/api/v1/productos/{id}` | Actualiza un producto | **ADMIN** |
+| DELETE | `/api/v1/productos/{id}` | Elimina un producto | **ADMIN** |
+| GET, POST, PUT, DELETE | `/api/v1/clientes/**` | CRUD de clientes (datos personales de los pacientes) | **ADMIN** |
+| POST | `/api/v1/ventas` | Registra una venta | **ADMIN** o **USER** |
+| GET, PUT, DELETE | `/api/v1/ventas/**` | Consultar, editar y eliminar ventas | **ADMIN** |
 
 ### Códigos de respuesta
 
@@ -80,15 +88,22 @@ Clientes (`/api/v1/clientes`) y ventas (`/api/v1/ventas`) tienen los mismos 5 en
 | 201 | Registro creado |
 | 204 | Lista vacía o registro eliminado |
 | 401 | Falta el token, es inválido o el login es incorrecto |
+| 403 | El token es válido, pero el rol no tiene permiso (por ejemplo, USER intentando crear un producto) |
+| 409 | Registro con un usuario que ya existe |
 | 404 | El id no existe |
 
 ## Autenticación JWT
 
-### Credenciales del administrador
+### Usuarios y roles
 
-| Usuario | Contraseña |
-| :--- | :--- |
-| admin | admin |
+Los usuarios están en la tabla `usuarios` (separada de `clientes`) con la contraseña cifrada con **BCrypt**.
+
+| Usuario | Contraseña | Rol | Qué puede hacer |
+| :--- | :--- | :--- | :--- |
+| admin | admin | ADMIN | Todo: CRUD de productos, clientes y ventas |
+| cliente | cliente | USER | Ver el catálogo y registrar ventas |
+
+Los pacientes que se registran desde el frontend (`POST /api/v1/auth/registro`) quedan con rol USER.
 
 ### Cómo usar el token
 
@@ -99,13 +114,15 @@ Clientes (`/api/v1/clientes`) y ventas (`/api/v1/ventas`) tienen los mismos 5 en
      "password": "admin"
    }
    ```
-2. La respuesta entrega el token (válido por 1 hora):
+2. La respuesta entrega el token (válido por 1 hora) y el rol:
    ```json
    {
-     "token": "eyJhbGciOiJIUzM4NCJ9..."
+     "token": "eyJhbGciOiJIUzM4NCJ9...",
+     "usuario": "admin",
+     "rol": "ADMIN"
    }
    ```
-3. Enviar el token en las peticiones POST, PUT y DELETE con el header:
+3. Enviar el token en las peticiones protegidas con el header:
    ```
    Authorization: Bearer <token>
    ```
@@ -113,20 +130,21 @@ Clientes (`/api/v1/clientes`) y ventas (`/api/v1/ventas`) tienen los mismos 5 en
 
 ### Cómo funciona
 
-- `JwtUtil` genera y valida los tokens, firmados con la clave `jwt.secret`.
-- `JwtFilter` revisa el header `Authorization` en cada petición.
-- `SecurityConfig` define qué rutas son públicas y cuáles requieren token.
-- `AuthController` valida el usuario y la contraseña y entrega el token.
+- `AuthController` recibe el login, `UsuarioService` busca el usuario en la tabla `usuarios` y compara la contraseña con BCrypt (`passwordEncoder.matches`).
+- `JwtUtil` genera el token con el usuario y el **rol** (claim `rol`), firmado con la clave `jwt.secret`.
+- `JwtFilter` revisa el header `Authorization` en cada petición, valida el token y le entrega a Spring Security el rol como `ROLE_ADMIN` o `ROLE_USER`.
+- `SecurityConfig` define qué rutas son públicas y qué rol exige cada una (`hasRole("ADMIN")`, `hasAnyRole("ADMIN", "USER")`). Sin token responde 401; con un rol sin permiso, 403.
 
-> La clave secreta y las credenciales están en `application.properties` con fines académicos. En un ambiente real deben ir en variables de entorno.
+> La clave secreta del token está en `application.properties` con fines académicos. En un ambiente real debe ir en una variable de entorno.
 
 ## Pruebas
 
-Seis pruebas unitarias con **JUnit** y **DataFaker** que siguen el patrón **AAA** (Arrange, Act, Assert). Están en `src/test/java/cl/duoc/nutrivida_backend`:
+Ocho pruebas unitarias con **JUnit** y **DataFaker** que siguen el patrón **AAA** (Arrange, Act, Assert). Están en `src/test/java/cl/duoc/nutrivida_backend`:
 
 - `ProductoTest`: registrar producto y actualizar su precio.
 - `ClienteTest`: registrar cliente y actualizar su peso.
 - `VentaTest`: registrar venta (cálculo del total) y asignar forma de pago.
+- `UsuarioTest`: registrar un usuario USER y cifrar la contraseña con BCrypt.
 
 Para ejecutarlas en IntelliJ: abrir la clase y presionar ▶ junto al nombre. El detalle de cada caso está en [`TESTING_PLAN.md`](TESTING_PLAN.md).
 
@@ -136,16 +154,16 @@ Para ejecutarlas en IntelliJ: abrir la clase y presionar ▶ junto al nombre. El
 src/main/java/cl/duoc/nutrivida_backend/
 ├── config/        SwaggerConfig, SecurityConfig, CorsConfig
 ├── controller/    ProductoController, ClienteController, VentaController, AuthController
-├── model/         Producto, Cliente, Venta, LoginRequest
-├── repository/    ProductoRepository, ClienteRepository, VentaRepository
+├── model/         Producto, Cliente, Venta, Usuario, LoginRequest
+├── repository/    ProductoRepository, ClienteRepository, VentaRepository, UsuarioRepository
 ├── security/      JwtUtil, JwtFilter
-├── service/       ProductoService, ClienteService, VentaService
+├── service/       ProductoService, ClienteService, VentaService, UsuarioService
 └── NutrividaBackendApplication.java
 
 src/main/resources/
 ├── application.properties
-└── db/migration/  V1 a V6 (Flyway)
+└── db/migration/  V1 a V8 (Flyway)
 
 src/test/java/cl/duoc/nutrivida_backend/
-└── ProductoTest, ClienteTest, VentaTest
+└── ProductoTest, ClienteTest, VentaTest, UsuarioTest
 ```
