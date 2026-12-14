@@ -150,8 +150,10 @@ Para ejecutarlas en IntelliJ: abrir la clase y presionar ▶ junto al nombre. El
 
 ## Documentación del proyecto
 
-- [ERS revisión 3.0 (IEEE 830)](docs/ERS_NutriVida_v3.pdf): requisitos funcionales y no funcionales, arquitectura, roles y endpoints.
-- [Plan de pruebas](TESTING_PLAN.md)
+- [ERS revisión 3.1 (IEEE 830)](docs/ERS_NutriVida_v3.1.pdf): requisitos funcionales y no funcionales, arquitectura, roles y endpoints.
+- [Manual de usuario](docs/Manual_Usuario_NutriVida.pdf): uso de la plataforma para visitante, paciente y administrador.
+- [Plan de pruebas (Excel, 43 casos)](docs/Plan_de_Pruebas_NutriVida.xlsx)
+- [Detalle de las pruebas JUnit](TESTING_PLAN.md)
 - [Script SQL de la base de datos](database/nutrivida_db.sql)
 - Tablero Trello: https://trello.com/b/12pzSrmG/full-2
 - Frontend React: https://github.com/nat4lieg4llegos/Nutrivida2.0
@@ -176,5 +178,7 @@ src/test/java/cl/duoc/nutrivida_backend/
 └── ProductoTest, ClienteTest, VentaTest, UsuarioTest
 
 docs/
-└── ERS_NutriVida_v3.pdf
+├── ERS_NutriVida_v3.1.pdf
+├── Manual_Usuario_NutriVida.pdf
+└── Plan_de_Pruebas_NutriVida.xlsx
 ```
